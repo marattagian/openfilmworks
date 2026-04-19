@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { goto } from '$app/navigation'
   import NewProjectModal from './NewProjectModal.svelte'
 
   type Project = {
@@ -35,6 +36,7 @@
   function handleCreated(e: CustomEvent) {
     projects = [e.detail, ...projects]
     showModal = false
+    goto(`/project/${e.detail.id}`)
   }
 
   const formatLabels: Record<string, string> = {
@@ -59,13 +61,9 @@
 
   <main>
     {#if loading}
-      <div class="state-center">
-        <span class="muted">Cargando...</span>
-      </div>
+      <div class="state-center"><span class="muted">Cargando...</span></div>
     {:else if error}
-      <div class="state-center">
-        <span class="muted">{error}</span>
-      </div>
+      <div class="state-center"><span class="muted">{error}</span></div>
     {:else if projects.length === 0}
       <div class="state-center">
         <p class="empty-title">No hay proyectos todavía</p>
@@ -78,13 +76,13 @@
       <div class="section-label">Proyectos recientes</div>
       <div class="grid">
         {#each projects as project}
-          <div class="card">
+          <div class="card" on:click={() => goto(`/project/${project.id}`)} role="button" tabindex="0">
             <div class="card-thumb"></div>
             <div class="card-body">
               <div class="card-title">{project.title}</div>
               <div class="card-meta">{formatLabels[project.format] ?? project.format}</div>
               <div class="card-pills">
-                <span class="pill active">Schedule</span>
+                <span class="pill active" on:click|stopPropagation={() => goto(`/project/${project.id}`)}>Schedule</span>
                 <span class="pill disabled">Budget</span>
                 <span class="pill disabled">Reports</span>
               </div>
