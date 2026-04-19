@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import NewProjectModal from './NewProjectModal.svelte'
 
   type Project = {
     id: string
@@ -13,18 +14,28 @@
   let projects: Project[] = []
   let loading = true
   let error = ''
+  let showModal = false
 
   onMount(async () => {
+    await loadProjects()
+  })
+
+  async function loadProjects() {
     try {
       const res = await fetch('http://localhost:8765/api/projects')
-      if (!res.ok) throw new Error('Error al cargar proyectos')
+      if (!res.ok) throw new Error()
       projects = await res.json()
-    } catch (e) {
+    } catch {
       error = 'No se pudo conectar al servidor'
     } finally {
       loading = false
     }
-  })
+  }
+
+  function handleCreated(e: CustomEvent) {
+    projects = [e.detail, ...projects]
+    showModal = false
+  }
 
   const formatLabels: Record<string, string> = {
     feature: 'Largometraje',
@@ -33,12 +44,16 @@
   }
 </script>
 
+{#if showModal}
+  <NewProjectModal on:close={() => showModal = false} on:created={handleCreated} />
+{/if}
+
 <div class="layout">
   <header>
     <div class="wordmark">Open Filmworks</div>
     <div class="header-actions">
       <button class="btn-ghost">Preferencias</button>
-      <button class="btn-primary">+ Nuevo proyecto</button>
+      <button class="btn-primary" on:click={() => showModal = true}>+ Nuevo proyecto</button>
     </div>
   </header>
 
@@ -55,7 +70,9 @@
       <div class="state-center">
         <p class="empty-title">No hay proyectos todavía</p>
         <p class="muted">Creá tu primer proyecto para empezar</p>
-        <button class="btn-primary" style="margin-top: 16px">+ Nuevo proyecto</button>
+        <button class="btn-primary" style="margin-top: 16px" on:click={() => showModal = true}>
+          + Nuevo proyecto
+        </button>
       </div>
     {:else}
       <div class="section-label">Proyectos recientes</div>
@@ -74,7 +91,7 @@
             </div>
           </div>
         {/each}
-        <button class="card-new">
+        <button class="card-new" on:click={() => showModal = true}>
           <span class="plus">+</span>
           <span class="muted">Nuevo proyecto</span>
         </button>
@@ -84,11 +101,7 @@
 </div>
 
 <style>
-  .layout {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
+  .layout { min-height: 100vh; display: flex; flex-direction: column; }
 
   header {
     height: 52px;
@@ -100,17 +113,8 @@
     padding: 0 28px;
   }
 
-  .wordmark {
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
+  .wordmark { font-size: 13px; font-weight: 500; letter-spacing: 0.01em; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
 
   .btn-ghost {
     padding: 6px 14px;
@@ -134,10 +138,7 @@
   }
   .btn-primary:hover { opacity: 0.82; }
 
-  main {
-    flex: 1;
-    padding: 32px 28px;
-  }
+  main { flex: 1; padding: 32px 28px; }
 
   .section-label {
     font-size: 11px;
@@ -170,24 +171,6 @@
     border-bottom: 0.5px solid var(--border-subtle);
   }
 
-  .card-new {
-    border: 0.5px dashed var(--border-medium);
-    border-radius: var(--radius-lg);
-    min-height: 148px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    transition: border-color 0.15s, background 0.15s;
-    color: var(--text-secondary);
-    width: 100%;
-  }
-  .card-new:hover {
-    border-color: var(--border-strong);
-    background: var(--bg-secondary);
-  }
-
   .card-body { padding: 12px 14px; }
   .card-title { font-size: 13px; font-weight: 500; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card-meta { font-size: 11px; color: var(--text-tertiary); margin-bottom: 10px; }
@@ -203,9 +186,23 @@
     cursor: pointer;
     transition: border-color 0.1s;
   }
-  .pill:hover { border-color: var(--border-strong); }
   .pill.active { background: var(--text-primary); color: var(--bg-primary); border-color: transparent; }
   .pill.disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+
+  .card-new {
+    border: 0.5px dashed var(--border-medium);
+    border-radius: var(--radius-lg);
+    min-height: 148px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s;
+    color: var(--text-secondary);
+    width: 100%;
+  }
+  .card-new:hover { border-color: var(--border-strong); background: var(--bg-secondary); }
 
   .plus { font-size: 20px; font-weight: 300; line-height: 1; color: var(--text-tertiary); }
 
