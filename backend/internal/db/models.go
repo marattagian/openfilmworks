@@ -24,6 +24,21 @@ type Character struct {
 	Notes      *string `json:"notes"`
 }
 
+type DayMoment struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"project_id"`
+	Name      string `json:"name"`
+	IsDefault bool   `json:"is_default"`
+	SortOrder int64  `json:"sort_order"`
+}
+
+type DayMomentDefault struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	IsDefault bool   `json:"is_default"`
+	SortOrder int64  `json:"sort_order"`
+}
+
 type Element struct {
 	ID         string  `json:"id"`
 	ProjectID  string  `json:"project_id"`
@@ -61,7 +76,7 @@ type Scene struct {
 	ProjectID   string  `json:"project_id"`
 	SetID       string  `json:"set_id"`
 	SceneNumber string  `json:"scene_number"`
-	DayNight    string  `json:"day_night"`
+	DayMomentID *string `json:"day_moment_id"`
 	Pages       float64 `json:"pages"`
 	Synopsis    *string `json:"synopsis"`
 	Flags       string  `json:"flags"`
@@ -111,4 +126,12 @@ type ShootDayScene struct {
 	SceneSplitID *string `json:"scene_split_id"`
 	OrderIndex   int64   `json:"order_index"`
 	BoardColor   *string `json:"board_color"`
+}
+
+type StripColor struct {
+	ID          string `json:"id"`
+	ProjectID   string `json:"project_id"`
+	IntExt      string `json:"int_ext"`
+	DayMomentID string `json:"day_moment_id"`
+	Color       string `json:"color"`
 }

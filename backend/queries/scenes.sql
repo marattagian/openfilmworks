@@ -1,5 +1,5 @@
 -- name: CreateScene :one
-INSERT INTO scenes (id, project_id, set_id, scene_number, day_night, pages, synopsis, flags, script_order)
+INSERT INTO scenes (id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
@@ -13,7 +13,7 @@ ORDER BY script_order ASC;
 
 -- name: UpdateScene :one
 UPDATE scenes
-SET set_id = ?, scene_number = ?, day_night = ?, pages = ?, synopsis = ?, flags = ?
+SET set_id = ?, scene_number = ?, day_moment_id = ?, pages = ?, synopsis = ?, flags = ?
 WHERE id = ?
 RETURNING *;
 

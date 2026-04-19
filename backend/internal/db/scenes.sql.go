@@ -10,9 +10,9 @@ import (
 )
 
 const createScene = `-- name: CreateScene :one
-INSERT INTO scenes (id, project_id, set_id, scene_number, day_night, pages, synopsis, flags, script_order)
+INSERT INTO scenes (id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, project_id, set_id, scene_number, day_night, pages, synopsis, flags, script_order
+RETURNING id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order
 `
 
 type CreateSceneParams struct {
@@ -20,7 +20,7 @@ type CreateSceneParams struct {
 	ProjectID   string  `json:"project_id"`
 	SetID       string  `json:"set_id"`
 	SceneNumber string  `json:"scene_number"`
-	DayNight    string  `json:"day_night"`
+	DayMomentID *string `json:"day_moment_id"`
 	Pages       float64 `json:"pages"`
 	Synopsis    *string `json:"synopsis"`
 	Flags       string  `json:"flags"`
@@ -33,7 +33,7 @@ func (q *Queries) CreateScene(ctx context.Context, arg CreateSceneParams) (Scene
 		arg.ProjectID,
 		arg.SetID,
 		arg.SceneNumber,
-		arg.DayNight,
+		arg.DayMomentID,
 		arg.Pages,
 		arg.Synopsis,
 		arg.Flags,
@@ -45,7 +45,7 @@ func (q *Queries) CreateScene(ctx context.Context, arg CreateSceneParams) (Scene
 		&i.ProjectID,
 		&i.SetID,
 		&i.SceneNumber,
-		&i.DayNight,
+		&i.DayMomentID,
 		&i.Pages,
 		&i.Synopsis,
 		&i.Flags,
@@ -64,7 +64,7 @@ func (q *Queries) DeleteScene(ctx context.Context, id string) error {
 }
 
 const getScene = `-- name: GetScene :one
-SELECT id, project_id, set_id, scene_number, day_night, pages, synopsis, flags, script_order FROM scenes WHERE id = ?
+SELECT id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order FROM scenes WHERE id = ?
 `
 
 func (q *Queries) GetScene(ctx context.Context, id string) (Scene, error) {
@@ -75,7 +75,7 @@ func (q *Queries) GetScene(ctx context.Context, id string) (Scene, error) {
 		&i.ProjectID,
 		&i.SetID,
 		&i.SceneNumber,
-		&i.DayNight,
+		&i.DayMomentID,
 		&i.Pages,
 		&i.Synopsis,
 		&i.Flags,
@@ -85,7 +85,7 @@ func (q *Queries) GetScene(ctx context.Context, id string) (Scene, error) {
 }
 
 const listScenesByProject = `-- name: ListScenesByProject :many
-SELECT id, project_id, set_id, scene_number, day_night, pages, synopsis, flags, script_order FROM scenes
+SELECT id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order FROM scenes
 WHERE project_id = ?
 ORDER BY script_order ASC
 `
@@ -104,7 +104,7 @@ func (q *Queries) ListScenesByProject(ctx context.Context, projectID string) ([]
 			&i.ProjectID,
 			&i.SetID,
 			&i.SceneNumber,
-			&i.DayNight,
+			&i.DayMomentID,
 			&i.Pages,
 			&i.Synopsis,
 			&i.Flags,
@@ -125,15 +125,15 @@ func (q *Queries) ListScenesByProject(ctx context.Context, projectID string) ([]
 
 const updateScene = `-- name: UpdateScene :one
 UPDATE scenes
-SET set_id = ?, scene_number = ?, day_night = ?, pages = ?, synopsis = ?, flags = ?
+SET set_id = ?, scene_number = ?, day_moment_id = ?, pages = ?, synopsis = ?, flags = ?
 WHERE id = ?
-RETURNING id, project_id, set_id, scene_number, day_night, pages, synopsis, flags, script_order
+RETURNING id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order
 `
 
 type UpdateSceneParams struct {
 	SetID       string  `json:"set_id"`
 	SceneNumber string  `json:"scene_number"`
-	DayNight    string  `json:"day_night"`
+	DayMomentID *string `json:"day_moment_id"`
 	Pages       float64 `json:"pages"`
 	Synopsis    *string `json:"synopsis"`
 	Flags       string  `json:"flags"`
@@ -144,7 +144,7 @@ func (q *Queries) UpdateScene(ctx context.Context, arg UpdateSceneParams) (Scene
 	row := q.db.QueryRowContext(ctx, updateScene,
 		arg.SetID,
 		arg.SceneNumber,
-		arg.DayNight,
+		arg.DayMomentID,
 		arg.Pages,
 		arg.Synopsis,
 		arg.Flags,
@@ -156,7 +156,7 @@ func (q *Queries) UpdateScene(ctx context.Context, arg UpdateSceneParams) (Scene
 		&i.ProjectID,
 		&i.SetID,
 		&i.SceneNumber,
-		&i.DayNight,
+		&i.DayMomentID,
 		&i.Pages,
 		&i.Synopsis,
 		&i.Flags,

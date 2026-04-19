@@ -31,3 +31,16 @@ INSERT INTO category_templates VALUES
     ('ct_min_03', 'minimal', 'Wardrobe',  '#C39BD3'),
     ('ct_min_04', 'minimal', 'VFX',       '#AED6F1'),
     ('ct_min_05', 'minimal', 'Special',   '#76D7C4');
+
+CREATE TABLE IF NOT EXISTS day_moment_defaults (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    is_default BOOLEAN NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL
+);
+
+INSERT INTO day_moment_defaults VALUES
+    ('dmd_day',     'DAY',     1, 1),
+    ('dmd_night',   'NIGHT',   1, 2),
+    ('dmd_sunrise', 'SUNRISE', 1, 3),
+    ('dmd_sunset',  'SUNSET',  1, 4);
