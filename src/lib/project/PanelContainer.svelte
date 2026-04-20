@@ -13,10 +13,38 @@
     oneliner: 'One-liner',
   }
 
+  const panelOptions = [
+    { id: 'breakdown', label: 'Breakdown' },
+    { id: 'schedule', label: 'Stripboard' },
+    { id: 'oneliner', label: 'One-liner' },
+  ]
+
+  let secondPanel = 'breakdown'
+  let showSecondDropdown = false
+
+  $: availableForSecond = panelOptions.filter(p => p.id !== activeLayout)
+  $: if (!availableForSecond.find(p => p.id === secondPanel)) {
+    secondPanel = availableForSecond[0]?.id ?? 'breakdown'
+  }
+
   function toggleSplit() {
     dispatch('splitToggle')
   }
+
+  function selectSecondPanel(id: string) {
+    secondPanel = id
+    showSecondDropdown = false
+  }
+
+  function handleClickOutside(e: MouseEvent) {
+    const target = e.target as HTMLElement
+    if (!target.closest('.dropdown-wrap')) {
+      showSecondDropdown = false
+    }
+  }
 </script>
+
+<svelte:window on:click={handleClickOutside} />
 
 <div class="container">
   <div class="panel">
@@ -27,7 +55,6 @@
           class="layout-btn"
           class:active={!splitActive}
           on:click={() => splitActive && toggleSplit()}
-          aria-label="Panel único"
           title="Panel único"
         >
           <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
@@ -38,7 +65,6 @@
           class="layout-btn"
           class:active={splitActive}
           on:click={() => !splitActive && toggleSplit()}
-          aria-label="Split"
           title="Split"
         >
           <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
@@ -57,29 +83,42 @@
     <div class="divider"></div>
     <div class="panel">
       <div class="panel-header">
-        <span class="panel-title">Breakdown</span>
+        <div class="dropdown-wrap">
+          <button
+            class="panel-selector"
+            on:click|stopPropagation={() => showSecondDropdown = !showSecondDropdown}
+          >
+            <span class="panel-title">{panelLabels[secondPanel]}</span>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+              <path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          {#if showSecondDropdown}
+            <div class="dropdown">
+              {#each availableForSecond as option}
+                <button
+                  class="dropdown-item"
+                  class:active={secondPanel === option.id}
+                  on:click={() => selectSecondPanel(option.id)}
+                >
+                  {option.label}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
       </div>
       <div class="panel-body">
-        <p class="placeholder">— Breakdown —</p>
+        <p class="placeholder">— {panelLabels[secondPanel]} —</p>
       </div>
     </div>
   {/if}
 </div>
 
 <style>
-  .container {
-    flex: 1;
-    display: flex;
-    overflow: hidden;
-  }
+  .container { flex: 1; display: flex; overflow: hidden; }
 
-  .panel {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    min-width: 0;
-  }
+  .panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
 
   .panel-header {
     height: 36px;
@@ -92,11 +131,47 @@
     flex-shrink: 0;
   }
 
-  .panel-title {
-    font-size: 11px;
-    font-weight: 500;
+  .panel-title { font-size: 11px; font-weight: 500; color: var(--text-secondary); }
+
+  .panel-selector {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    border: 0.5px solid transparent;
     color: var(--text-secondary);
+    transition: background 0.1s, border-color 0.1s;
   }
+  .panel-selector:hover {
+    background: var(--bg-tertiary);
+    border-color: var(--border-subtle);
+  }
+
+  .dropdown-wrap { position: relative; }
+
+  .dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    z-index: 50;
+    min-width: 140px;
+  }
+
+  .dropdown-item {
+    width: 100%;
+    padding: 7px 12px;
+    text-align: left;
+    font-size: 12px;
+    color: var(--text-primary);
+    transition: background 0.1s;
+  }
+  .dropdown-item:hover { background: var(--bg-secondary); }
+  .dropdown-item.active { color: var(--text-primary); font-weight: 500; }
 
   .panel-actions { display: flex; gap: 4px; }
 
@@ -114,18 +189,9 @@
   .layout-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
   .layout-btn.active { background: var(--bg-tertiary); border-color: var(--border-medium); color: var(--text-primary); }
 
-  .panel-body {
-    flex: 1;
-    overflow: auto;
-    padding: 16px;
-  }
+  .panel-body { flex: 1; overflow: auto; padding: 16px; }
 
-  .placeholder {
-    font-size: 12px;
-    color: var(--text-tertiary);
-    text-align: center;
-    margin-top: 40px;
-  }
+  .placeholder { font-size: 12px; color: var(--text-tertiary); text-align: center; margin-top: 40px; }
 
   .divider {
     width: 0.5px;
