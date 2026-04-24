@@ -103,3 +103,22 @@ func (h *Handler) DeleteScene(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *Handler) UpdateSceneOrder(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "sceneId")
+	var body struct {
+		ScriptOrder int64 `json:"script_order"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "body inválido")
+		return
+	}
+	if err := h.q.UpdateSceneOrder(r.Context(), db.UpdateSceneOrderParams{
+		ID:          id,
+		ScriptOrder: body.ScriptOrder,
+	}); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

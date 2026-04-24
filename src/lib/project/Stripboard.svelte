@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { dndzone } from 'svelte-dnd-action'
+  import { flip } from 'svelte/animate'
 
   export let projectId: string
 
@@ -18,6 +20,7 @@
   let scenes: SceneDetail[] = []
   let loading = true
   let error = ''
+  let saving = false
 
   onMount(async () => {
     await loadScenes()
@@ -32,6 +35,34 @@
       error = 'No se pudieron cargar las escenas'
     } finally {
       loading = false
+    }
+  }
+
+  function handleDndConsider(e: CustomEvent) {
+    scenes = e.detail.items
+  }
+
+  async function handleDndFinalize(e: CustomEvent) {
+    scenes = e.detail.items
+    await persistOrder()
+  }
+
+  async function persistOrder() {
+    saving = true
+    try {
+      await Promise.all(
+        scenes.map((scene, index) =>
+          fetch(`http://localhost:8765/api/projects/${projectId}/scenes/${scene.id}/order`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ script_order: index + 1 }),
+          })
+        )
+      )
+    } catch {
+      // silencioso — el orden visual ya cambió, se reintenta al recargar
+    } finally {
+      saving = false
     }
   }
 
@@ -63,9 +94,14 @@
       <span class="col-cast">Cast</span>
       <span class="col-pages">Págs.</span>
     </div>
-    <div class="strips">
-      {#each scenes as scene}
-        <div class="strip">
+    <div
+      class="strips"
+      use:dndzone={{ items: scenes, flipDurationMs: 150 }}
+      on:consider={handleDndConsider}
+      on:finalize={handleDndFinalize}
+    >
+      {#each scenes as scene (scene.id)}
+        <div class="strip" animate:flip={{ duration: 150 }}>
           <span class="col-num scene-num">{scene.scene_number}</span>
           <span class="col-intex">
             <span class="badge">{scene.int_ext ?? '—'}</span>
@@ -83,6 +119,9 @@
         </div>
       {/each}
     </div>
+    {#if saving}
+      <div class="saving-indicator">Guardando orden...</div>
+    {/if}
   {/if}
 </div>
 
@@ -92,6 +131,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    position: relative;
   }
 
   .header-row {
@@ -126,17 +166,19 @@
     grid-template-columns: 36px 48px 80px 1fr 140px 120px 48px;
     min-height: 36px;
     align-items: center;
-    padding: 4px 4px;
+    padding: 4px;
     border-radius: 6px;
     border: 0.5px solid var(--border-subtle);
     background: var(--bg-primary);
-    cursor: pointer;
-    transition: border-color 0.1s, background 0.1s;
+    cursor: grab;
+    transition: border-color 0.1s, background 0.1s, box-shadow 0.1s;
+    user-select: none;
   }
   .strip:hover {
     border-color: var(--border-medium);
     background: var(--bg-secondary);
   }
+  .strip:active { cursor: grabbing; }
 
   .scene-num {
     font-size: 11px;
@@ -213,6 +255,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .saving-indicator {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
   .state-center {
     display: flex;
     flex-direction: column;
@@ -225,7 +275,6 @@
 
   .empty-title { font-size: 13px; font-weight: 500; color: var(--text-primary); }
   .muted { font-size: 12px; color: var(--text-tertiary); }
-
   .col-num { text-align: center; }
   .col-pages { text-align: right; }
 </style>

@@ -53,6 +53,7 @@ func main() {
 			r.Get("/scenes/details", h.ListScenesWithDetails)
 			r.Post("/scenes", h.CreateScene)
 			r.Put("/scenes/{sceneId}", h.UpdateScene)
+			r.Patch("/scenes/{sceneId}/order", h.UpdateSceneOrder)
 			r.Delete("/scenes/{sceneId}", h.DeleteScene)
 
 			r.Get("/sets", h.ListSets)
