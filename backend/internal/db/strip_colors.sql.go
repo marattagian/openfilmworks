@@ -42,6 +42,62 @@ func (q *Queries) ListStripColorsByProject(ctx context.Context, projectID string
 	return items, nil
 }
 
+const listStripColorsWithMomentsByProject = `-- name: ListStripColorsWithMomentsByProject :many
+SELECT
+    sc.id,
+    sc.int_ext,
+    sc.color,
+    dm.id as day_moment_id,
+    dm.name as day_moment_name,
+    dm.is_default,
+    dm.sort_order
+FROM strip_colors sc
+JOIN day_moments dm ON sc.day_moment_id = dm.id
+WHERE sc.project_id = ?
+ORDER BY dm.sort_order ASC, sc.int_ext ASC
+`
+
+type ListStripColorsWithMomentsByProjectRow struct {
+	ID            string `json:"id"`
+	IntExt        string `json:"int_ext"`
+	Color         string `json:"color"`
+	DayMomentID   string `json:"day_moment_id"`
+	DayMomentName string `json:"day_moment_name"`
+	IsDefault     bool   `json:"is_default"`
+	SortOrder     int64  `json:"sort_order"`
+}
+
+func (q *Queries) ListStripColorsWithMomentsByProject(ctx context.Context, projectID string) ([]ListStripColorsWithMomentsByProjectRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStripColorsWithMomentsByProject, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStripColorsWithMomentsByProjectRow
+	for rows.Next() {
+		var i ListStripColorsWithMomentsByProjectRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IntExt,
+			&i.Color,
+			&i.DayMomentID,
+			&i.DayMomentName,
+			&i.IsDefault,
+			&i.SortOrder,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertStripColor = `-- name: UpsertStripColor :one
 INSERT INTO strip_colors (id, project_id, int_ext, day_moment_id, color)
 VALUES (?, ?, ?, ?, ?)
