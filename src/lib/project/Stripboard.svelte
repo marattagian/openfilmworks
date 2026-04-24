@@ -17,13 +17,24 @@
     day_moment: string | null
   }
 
+  type StripColor = {
+    id: string
+    int_ext: string
+    color: string
+    day_moment_id: string
+    day_moment_name: string
+    is_default: boolean
+    sort_order: number
+  }
+
   let scenes: SceneDetail[] = []
+  let colorMap: Record<string, string> = {}
   let loading = true
   let error = ''
   let saving = false
 
   onMount(async () => {
-    await loadScenes()
+    await Promise.all([loadScenes(), loadColors()])
   })
 
   async function loadScenes() {
@@ -36,6 +47,34 @@
     } finally {
       loading = false
     }
+  }
+
+  async function loadColors() {
+    try {
+      const res = await fetch(`http://localhost:8765/api/projects/${projectId}/strip-colors`)
+      if (!res.ok) throw new Error()
+      const colors: StripColor[] = await res.json()
+      colorMap = {}
+      for (const c of colors) {
+        colorMap[`${c.int_ext}__${c.day_moment_name}`] = c.color
+      }
+    } catch {
+      // silencioso — strips sin color usan el default
+    }
+  }
+
+  function getStripColor(intExt: string | null, dayMoment: string | null): string {
+    if (!intExt || !dayMoment) return 'transparent'
+    return colorMap[`${intExt}__${dayMoment}`] ?? '#F5F5F5'
+  }
+
+  function getTextColor(hex: string): string {
+    if (hex === 'transparent') return 'var(--text-primary)'
+    const r = parseInt(hex.slice(1, 3), 16)
+    const g = parseInt(hex.slice(3, 5), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    return luminance > 0.6 ? '#1a1a18' : '#f0efe9'
   }
 
   function handleDndConsider(e: CustomEvent) {
@@ -60,7 +99,7 @@
         )
       )
     } catch {
-      // silencioso — el orden visual ya cambió, se reintenta al recargar
+      // silencioso
     } finally {
       saving = false
     }
@@ -101,7 +140,13 @@
       on:finalize={handleDndFinalize}
     >
       {#each scenes as scene (scene.id)}
-        <div class="strip" animate:flip={{ duration: 150 }}>
+        {@const bgColor = getStripColor(scene.int_ext, scene.day_moment)}
+        {@const textColor = getTextColor(bgColor)}
+        <div
+          class="strip"
+          style="background: {bgColor}; --strip-text: {textColor}; border-color: {bgColor === 'transparent' ? 'var(--border-subtle)' : 'transparent'};"
+          animate:flip={{ duration: 150 }}
+        >
           <span class="col-num scene-num">{scene.scene_number}</span>
           <span class="col-intex">
             <span class="badge">{scene.int_ext ?? '—'}</span>
@@ -113,8 +158,8 @@
               <span class="synopsis">{scene.synopsis}</span>
             {/if}
           </span>
-          <span class="col-location muted">—</span>
-          <span class="col-cast muted">—</span>
+          <span class="col-location faded">—</span>
+          <span class="col-cast faded">—</span>
           <span class="col-pages pages">{formatPages(scene.pages)}</span>
         </div>
       {/each}
@@ -158,7 +203,7 @@
     padding: 6px 8px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
   }
 
   .strip {
@@ -168,41 +213,39 @@
     align-items: center;
     padding: 4px;
     border-radius: 6px;
-    border: 0.5px solid var(--border-subtle);
-    background: var(--bg-primary);
+    border: 0.5px solid transparent;
     cursor: grab;
-    transition: border-color 0.1s, background 0.1s, box-shadow 0.1s;
+    transition: filter 0.1s;
     user-select: none;
+    color: var(--strip-text);
   }
-  .strip:hover {
-    border-color: var(--border-medium);
-    background: var(--bg-secondary);
-  }
+  .strip:hover { filter: brightness(0.96); }
   .strip:active { cursor: grabbing; }
 
   .scene-num {
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-primary);
     text-align: center;
+    color: inherit;
   }
 
   .badge {
     font-size: 10px;
     font-weight: 500;
-    color: var(--text-secondary);
-    background: var(--bg-secondary);
     border-radius: 4px;
     padding: 2px 5px;
+    background: rgba(0,0,0,0.08);
+    color: inherit;
   }
 
   .moment {
     font-size: 11px;
-    color: var(--text-secondary);
     padding: 0 4px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    color: inherit;
+    opacity: 0.8;
   }
 
   .col-set {
@@ -216,7 +259,7 @@
 
   .set-name {
     font-size: 12px;
-    color: var(--text-primary);
+    color: inherit;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -224,13 +267,14 @@
 
   .synopsis {
     font-size: 10px;
-    color: var(--text-tertiary);
+    color: inherit;
+    opacity: 0.6;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .col-location {
+  .col-location, .col-cast {
     font-size: 11px;
     padding: 0 8px;
     white-space: nowrap;
@@ -238,21 +282,19 @@
     text-overflow: ellipsis;
   }
 
-  .col-cast {
-    font-size: 11px;
-    padding: 0 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .faded {
+    opacity: 0.4;
+    color: inherit;
   }
 
   .pages {
     font-size: 11px;
     font-weight: 500;
-    color: var(--text-secondary);
     text-align: right;
     padding-right: 4px;
     font-variant-numeric: tabular-nums;
+    color: inherit;
+    opacity: 0.8;
   }
 
   .saving-indicator {

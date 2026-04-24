@@ -63,6 +63,9 @@ func main() {
 			r.Get("/day-moments", h.ListDayMoments)
 			r.Post("/day-moments", h.CreateDayMoment)
 			r.Delete("/day-moments/{momentId}", h.DeleteDayMoment)
+
+			r.Get("/strip-colors", h.ListStripColors)
+			r.Post("/strip-colors", h.UpsertStripColor)
 		})
 	})
 
