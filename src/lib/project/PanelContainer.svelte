@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte'
+  import Stripboard from './Stripboard.svelte'
 
   export let activeLayout: string
   export let splitActive: boolean
@@ -75,7 +76,11 @@
       </div>
     </div>
     <div class="panel-body">
-      <p class="placeholder">— {panelLabels[activeLayout] ?? activeLayout} —</p>
+      {#if activeLayout === 'schedule'}
+        <Stripboard {projectId} />
+      {:else}
+        <p class="placeholder">— {panelLabels[activeLayout] ?? activeLayout} —</p>
+      {/if}
     </div>
   </div>
 
@@ -109,7 +114,11 @@
         </div>
       </div>
       <div class="panel-body">
-        <p class="placeholder">— {panelLabels[secondPanel]} —</p>
+        {#if secondPanel === 'schedule'}
+          <Stripboard {projectId} />
+        {:else}
+          <p class="placeholder">— {panelLabels[secondPanel]} —</p>
+        {/if}
       </div>
     </div>
   {/if}
@@ -117,7 +126,6 @@
 
 <style>
   .container { flex: 1; display: flex; overflow: hidden; }
-
   .panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
 
   .panel-header {
@@ -143,10 +151,7 @@
     color: var(--text-secondary);
     transition: background 0.1s, border-color 0.1s;
   }
-  .panel-selector:hover {
-    background: var(--bg-tertiary);
-    border-color: var(--border-subtle);
-  }
+  .panel-selector:hover { background: var(--bg-tertiary); border-color: var(--border-subtle); }
 
   .dropdown-wrap { position: relative; }
 
@@ -171,7 +176,7 @@
     transition: background 0.1s;
   }
   .dropdown-item:hover { background: var(--bg-secondary); }
-  .dropdown-item.active { color: var(--text-primary); font-weight: 500; }
+  .dropdown-item.active { font-weight: 500; }
 
   .panel-actions { display: flex; gap: 4px; }
 
@@ -189,7 +194,7 @@
   .layout-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
   .layout-btn.active { background: var(--bg-tertiary); border-color: var(--border-medium); color: var(--text-primary); }
 
-  .panel-body { flex: 1; overflow: auto; padding: 16px; }
+  .panel-body { flex: 1; overflow: hidden; }
 
   .placeholder { font-size: 12px; color: var(--text-tertiary); text-align: center; margin-top: 40px; }
 

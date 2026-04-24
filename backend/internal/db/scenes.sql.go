@@ -123,6 +123,69 @@ func (q *Queries) ListScenesByProject(ctx context.Context, projectID string) ([]
 	return items, nil
 }
 
+const listScenesWithDetailsByProject = `-- name: ListScenesWithDetailsByProject :many
+SELECT
+    s.id,
+    s.scene_number,
+    s.pages,
+    s.synopsis,
+    s.script_order,
+    s.flags,
+    st.name as set_name,
+    st.int_ext,
+    dm.name as day_moment
+FROM scenes s
+LEFT JOIN sets st ON s.set_id = st.id
+LEFT JOIN day_moments dm ON s.day_moment_id = dm.id
+WHERE s.project_id = ?
+ORDER BY s.script_order ASC
+`
+
+type ListScenesWithDetailsByProjectRow struct {
+	ID          string  `json:"id"`
+	SceneNumber string  `json:"scene_number"`
+	Pages       float64 `json:"pages"`
+	Synopsis    *string `json:"synopsis"`
+	ScriptOrder int64   `json:"script_order"`
+	Flags       string  `json:"flags"`
+	SetName     *string `json:"set_name"`
+	IntExt      *string `json:"int_ext"`
+	DayMoment   *string `json:"day_moment"`
+}
+
+func (q *Queries) ListScenesWithDetailsByProject(ctx context.Context, projectID string) ([]ListScenesWithDetailsByProjectRow, error) {
+	rows, err := q.db.QueryContext(ctx, listScenesWithDetailsByProject, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScenesWithDetailsByProjectRow
+	for rows.Next() {
+		var i ListScenesWithDetailsByProjectRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SceneNumber,
+			&i.Pages,
+			&i.Synopsis,
+			&i.ScriptOrder,
+			&i.Flags,
+			&i.SetName,
+			&i.IntExt,
+			&i.DayMoment,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateScene = `-- name: UpdateScene :one
 UPDATE scenes
 SET set_id = ?, scene_number = ?, day_moment_id = ?, pages = ?, synopsis = ?, flags = ?

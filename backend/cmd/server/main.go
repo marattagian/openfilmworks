@@ -41,12 +41,27 @@ func main() {
 	}))
 
 	r.Route("/api", func(r chi.Router) {
-		r.Route("/projects", func(r chi.Router) {
-			r.Get("/", h.ListProjects)
-			r.Post("/", h.CreateProject)
-			r.Get("/{id}", h.GetProject)
-			r.Put("/{id}", h.UpdateProject)
-			r.Delete("/{id}", h.DeleteProject)
+		r.Get("/projects", h.ListProjects)
+		r.Post("/projects", h.CreateProject)
+
+		r.Route("/projects/{id}", func(r chi.Router) {
+			r.Get("/", h.GetProject)
+			r.Put("/", h.UpdateProject)
+			r.Delete("/", h.DeleteProject)
+
+			r.Get("/scenes", h.ListScenes)
+			r.Get("/scenes/details", h.ListScenesWithDetails)
+			r.Post("/scenes", h.CreateScene)
+			r.Put("/scenes/{sceneId}", h.UpdateScene)
+			r.Delete("/scenes/{sceneId}", h.DeleteScene)
+
+			r.Get("/sets", h.ListSets)
+			r.Post("/sets", h.CreateSet)
+			r.Delete("/sets/{setId}", h.DeleteSet)
+
+			r.Get("/day-moments", h.ListDayMoments)
+			r.Post("/day-moments", h.CreateDayMoment)
+			r.Delete("/day-moments/{momentId}", h.DeleteDayMoment)
 		})
 	})
 
@@ -58,6 +73,7 @@ func runMigrations(conn *sql.DB) error {
 	migrations := []string{
 		"migrations/001_initial_schema.sql",
 		"migrations/002_seed_categories.sql",
+		"migrations/003_day_moments_strip_colors.sql",
 	}
 	for _, path := range migrations {
 		content, err := os.ReadFile(path)

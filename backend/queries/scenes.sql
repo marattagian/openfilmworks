@@ -22,3 +22,37 @@ UPDATE scenes SET script_order = ? WHERE id = ?;
 
 -- name: DeleteScene :exec
 DELETE FROM scenes WHERE id = ?;
+
+-- name: ListScenesWithDetailsByProject :many
+SELECT
+    s.id,
+    s.scene_number,
+    s.pages,
+    s.synopsis,
+    s.script_order,
+    s.flags,
+    st.name as set_name,
+    st.int_ext,
+    dm.name as day_moment
+FROM scenes s
+LEFT JOIN sets st ON s.set_id = st.id
+LEFT JOIN day_moments dm ON s.day_moment_id = dm.id
+WHERE s.project_id = ?
+ORDER BY s.script_order ASC;
+
+-- name: ListScenesWithDetailsByProject :many
+SELECT
+    s.id,
+    s.scene_number,
+    s.pages,
+    s.synopsis,
+    s.script_order,
+    s.flags,
+    st.name as set_name,
+    st.int_ext,
+    dm.name as day_moment
+FROM scenes s
+LEFT JOIN sets st ON s.set_id = st.id
+LEFT JOIN day_moments dm ON s.day_moment_id = dm.id
+WHERE s.project_id = ?
+ORDER BY s.script_order ASC;
