@@ -5,6 +5,7 @@
   export let activeLayout: string
   export let splitActive: boolean
   export let projectId: string
+  export let colorVersion: number = 0
 
   const dispatch = createEventDispatcher()
 
@@ -77,7 +78,7 @@
     </div>
     <div class="panel-body">
       {#if activeLayout === 'schedule'}
-        <Stripboard {projectId} />
+        <Stripboard {projectId} {colorVersion} />
       {:else}
         <p class="placeholder">— {panelLabels[activeLayout] ?? activeLayout} —</p>
       {/if}
@@ -115,7 +116,7 @@
       </div>
       <div class="panel-body">
         {#if secondPanel === 'schedule'}
-          <Stripboard {projectId} />
+          <Stripboard {projectId} {colorVersion} />
         {:else}
           <p class="placeholder">— {panelLabels[secondPanel]} —</p>
         {/if}

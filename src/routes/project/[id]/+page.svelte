@@ -15,6 +15,7 @@
   let error = ''
   let activeLayout = 'schedule'
   let splitActive = false
+  let colorVersion = 0
 
   const formatLabels: Record<string, string> = {
     feature: 'Largometraje',
@@ -40,6 +41,10 @@
   function handleSplitToggle() {
     splitActive = !splitActive
   }
+
+  function handleColorsUpdated() {
+    colorVersion++
+  }
 </script>
 
 {#if error}
@@ -63,11 +68,17 @@
     </header>
 
     <div class="body">
-      <Sidebar {activeLayout} on:change={handleLayoutChange} />
+      <Sidebar
+        {activeLayout}
+        projectId={project.id}
+        on:change={handleLayoutChange}
+        on:updated={handleColorsUpdated}
+      />
       <PanelContainer
         {activeLayout}
         {splitActive}
         projectId={project.id}
+        {colorVersion}
         on:splitToggle={handleSplitToggle}
       />
     </div>

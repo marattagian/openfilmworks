@@ -4,6 +4,7 @@
   import { flip } from 'svelte/animate'
 
   export let projectId: string
+  export let colorVersion: number = 0
 
   type SceneDetail = {
     id: string
@@ -37,6 +38,11 @@
     await Promise.all([loadScenes(), loadColors()])
   })
 
+  $: {
+    colorVersion
+    loadColors()
+  }
+
   async function loadScenes() {
     try {
       const res = await fetch(`http://localhost:8765/api/projects/${projectId}/scenes/details`)
@@ -54,27 +60,28 @@
       const res = await fetch(`http://localhost:8765/api/projects/${projectId}/strip-colors`)
       if (!res.ok) throw new Error()
       const colors: StripColor[] = await res.json()
-      colorMap = {}
+      const map: Record<string, string> = {}
       for (const c of colors) {
-        colorMap[`${c.int_ext}__${c.day_moment_name}`] = c.color
+        map[`${c.int_ext}__${c.day_moment_name}`] = c.color
       }
+      colorMap = map
     } catch {
-      // silencioso — strips sin color usan el default
+      // silencioso
     }
   }
 
-  function getStripColor(intExt: string | null, dayMoment: string | null): string {
-    if (!intExt || !dayMoment) return 'transparent'
-    return colorMap[`${intExt}__${dayMoment}`] ?? '#F5F5F5'
-  }
-
-  function getTextColor(hex: string): string {
-    if (hex === 'transparent') return 'var(--text-primary)'
+  // Función pura que depende de colorMap — Svelte la recalcula cuando colorMap cambia
+  function getStripStyle(intExt: string | null, dayMoment: string | null, _map: typeof colorMap): string {
+    if (!intExt || !dayMoment) {
+      return `background: transparent; --strip-text: var(--text-primary); border-color: var(--border-subtle);`
+    }
+    const hex = _map[`${intExt}__${dayMoment}`] ?? '#F5F5F5'
     const r = parseInt(hex.slice(1, 3), 16)
     const g = parseInt(hex.slice(3, 5), 16)
     const b = parseInt(hex.slice(5, 7), 16)
     const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-    return luminance > 0.6 ? '#1a1a18' : '#f0efe9'
+    const textColor = luminance > 0.6 ? '#1a1a18' : '#f0efe9'
+    return `background: ${hex}; --strip-text: ${textColor}; border-color: transparent;`
   }
 
   function handleDndConsider(e: CustomEvent) {
@@ -140,11 +147,9 @@
       on:finalize={handleDndFinalize}
     >
       {#each scenes as scene (scene.id)}
-        {@const bgColor = getStripColor(scene.int_ext, scene.day_moment)}
-        {@const textColor = getTextColor(bgColor)}
         <div
           class="strip"
-          style="background: {bgColor}; --strip-text: {textColor}; border-color: {bgColor === 'transparent' ? 'var(--border-subtle)' : 'transparent'};"
+          style={getStripStyle(scene.int_ext, scene.day_moment, colorMap)}
           animate:flip={{ duration: 150 }}
         >
           <span class="col-num scene-num">{scene.scene_number}</span>
@@ -171,13 +176,7 @@
 </div>
 
 <style>
-  .stripboard {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-  }
+  .stripboard { height: 100%; display: flex; flex-direction: column; overflow: hidden; position: relative; }
 
   .header-row {
     display: grid;
@@ -222,99 +221,21 @@
   .strip:hover { filter: brightness(0.96); }
   .strip:active { cursor: grabbing; }
 
-  .scene-num {
-    font-size: 11px;
-    font-weight: 600;
-    text-align: center;
-    color: inherit;
-  }
+  .scene-num { font-size: 11px; font-weight: 600; text-align: center; color: inherit; }
+  .badge { font-size: 10px; font-weight: 500; border-radius: 4px; padding: 2px 5px; background: rgba(0,0,0,0.08); color: inherit; }
+  .moment { font-size: 11px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; opacity: 0.8; }
 
-  .badge {
-    font-size: 10px;
-    font-weight: 500;
-    border-radius: 4px;
-    padding: 2px 5px;
-    background: rgba(0,0,0,0.08);
-    color: inherit;
-  }
+  .col-set { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 0 8px; overflow: hidden; }
+  .set-name { font-size: 12px; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .synopsis { font-size: 10px; color: inherit; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .moment {
-    font-size: 11px;
-    padding: 0 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: inherit;
-    opacity: 0.8;
-  }
+  .col-location, .col-cast { font-size: 11px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .faded { opacity: 0.4; color: inherit; }
+  .pages { font-size: 11px; font-weight: 500; text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums; color: inherit; opacity: 0.8; }
 
-  .col-set {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 1px;
-    padding: 0 8px;
-    overflow: hidden;
-  }
+  .saving-indicator { position: absolute; bottom: 12px; right: 12px; font-size: 11px; color: var(--text-tertiary); }
 
-  .set-name {
-    font-size: 12px;
-    color: inherit;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .synopsis {
-    font-size: 10px;
-    color: inherit;
-    opacity: 0.6;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .col-location, .col-cast {
-    font-size: 11px;
-    padding: 0 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .faded {
-    opacity: 0.4;
-    color: inherit;
-  }
-
-  .pages {
-    font-size: 11px;
-    font-weight: 500;
-    text-align: right;
-    padding-right: 4px;
-    font-variant-numeric: tabular-nums;
-    color: inherit;
-    opacity: 0.8;
-  }
-
-  .saving-indicator {
-    position: absolute;
-    bottom: 12px;
-    right: 12px;
-    font-size: 11px;
-    color: var(--text-tertiary);
-  }
-
-  .state-center {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    gap: 6px;
-    text-align: center;
-  }
-
+  .state-center { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 6px; text-align: center; }
   .empty-title { font-size: 13px; font-weight: 500; color: var(--text-primary); }
   .muted { font-size: 12px; color: var(--text-tertiary); }
   .col-num { text-align: center; }

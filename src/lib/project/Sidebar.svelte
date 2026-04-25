@@ -1,9 +1,13 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte'
+  import StripColorPopover from './StripColorPopover.svelte'
 
   export let activeLayout: string
+  export let projectId: string
 
   const dispatch = createEventDispatcher()
+
+  let showColorPopover = false
 
   const predefined = [
     {
@@ -65,6 +69,31 @@
       <span class="tooltip">Nueva vista</span>
     </button>
   </div>
+
+  <div class="section bottom">
+    <button
+      class="sib-btn color-btn"
+      class:active={showColorPopover}
+      on:click|stopPropagation={() => showColorPopover = !showColorPopover}
+      aria-label="Colores de tira"
+    >
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <circle cx="5" cy="5" r="2" fill="currentColor" opacity=".4"/>
+        <circle cx="10" cy="5" r="2" fill="currentColor"/>
+        <circle cx="5" cy="10" r="2" fill="currentColor" opacity=".7"/>
+        <circle cx="10" cy="10" r="2" fill="currentColor" opacity=".5"/>
+      </svg>
+      <span class="tooltip">Colores de tira</span>
+    </button>
+  </div>
+
+  {#if showColorPopover}
+    <StripColorPopover
+      {projectId}
+      on:close={() => showColorPopover = false}
+      on:updated
+    />
+  {/if}
 </nav>
 
 <style>
@@ -78,6 +107,7 @@
     padding: 8px 0;
     gap: 2px;
     flex-shrink: 0;
+    position: relative;
   }
 
   .section {
@@ -87,6 +117,10 @@
     align-items: center;
     gap: 2px;
     padding: 0 6px;
+  }
+
+  .section.bottom {
+    margin-top: auto;
   }
 
   .divider {
