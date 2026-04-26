@@ -103,6 +103,15 @@ type SceneSplit struct {
 	Notes   *string `json:"notes"`
 }
 
+type ScriptFile struct {
+	ID        string    `json:"id"`
+	ProjectID string    `json:"project_id"`
+	Filename  string    `json:"filename"`
+	Format    string    `json:"format"`
+	Content   []byte    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Set struct {
 	ID         string  `json:"id"`
 	ProjectID  string  `json:"project_id"`

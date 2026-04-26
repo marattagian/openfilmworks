@@ -66,6 +66,13 @@ func main() {
 
 			r.Get("/strip-colors", h.ListStripColors)
 			r.Post("/strip-colors", h.UpsertStripColor)
+
+			r.Get("/characters", h.ListCharacters)
+
+			r.Get("/script", h.GetScriptMeta)
+			r.Get("/script/content", h.GetScriptContent)
+			r.Post("/script", h.ImportScript)
+			r.Put("/script", h.ReimportScript)
 		})
 	})
 
@@ -78,6 +85,7 @@ func runMigrations(conn *sql.DB) error {
 		"migrations/001_initial_schema.sql",
 		"migrations/002_seed_categories.sql",
 		"migrations/003_day_moments_strip_colors.sql",
+		"migrations/004_script_files.sql",
 	}
 	for _, path := range migrations {
 		content, err := os.ReadFile(path)

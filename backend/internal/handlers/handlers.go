@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -60,57 +62,20 @@ var defaultColors = map[string]map[string]string{
 	},
 }
 
-func (h *Handler) ListProjects(w http.ResponseWriter, r *http.Request) {
-	projects, err := h.q.ListProjects(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, projects)
-}
-
-func (h *Handler) CreateProject(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Title      string     `json:"title"`
-		Format     string     `json:"format"`
-		ShootStart *time.Time `json:"shoot_start"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "body inválido")
-		return
-	}
-
-	project, err := h.q.CreateProject(r.Context(), db.CreateProjectParams{
-		ID:         uuid.NewString(),
-		Title:      body.Title,
-		Format:     body.Format,
-		ShootStart: body.ShootStart,
-	})
-	if err != nil {
-		log.Printf("error creando proyecto: %v", err)
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	log.Printf("proyecto creado: %s", project.ID)
-
+func (h *Handler) createDefaultMomentsAndColors(projectID string, r *http.Request) error {
 	momentIDs := map[string]string{}
 	for _, m := range defaultMoments {
-		log.Printf("creando momento: %s", m.Name)
 		moment, err := h.q.CreateDayMoment(r.Context(), db.CreateDayMomentParams{
 			ID:        uuid.NewString(),
-			ProjectID: project.ID,
+			ProjectID: projectID,
 			Name:      m.Name,
 			IsDefault: true,
 			SortOrder: m.SortOrder,
 		})
 		if err != nil {
-			log.Printf("error creando momento %s: %v", m.Name, err)
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+			return err
 		}
 		momentIDs[m.Name] = moment.ID
-		log.Printf("momento creado: %s -> %s", m.Name, moment.ID)
 	}
 
 	for intExt, moments := range defaultColors {
@@ -121,21 +86,126 @@ func (h *Handler) CreateProject(w http.ResponseWriter, r *http.Request) {
 			}
 			_, err := h.q.UpsertStripColor(r.Context(), db.UpsertStripColorParams{
 				ID:          uuid.NewString(),
-				ProjectID:   project.ID,
+				ProjectID:   projectID,
 				IntExt:      intExt,
 				DayMomentID: momentID,
 				Color:       color,
 			})
 			if err != nil {
 				log.Printf("error creando color %s/%s: %v", intExt, momentName, err)
-				writeError(w, http.StatusInternalServerError, err.Error())
-				return
 			}
 		}
 	}
+	return nil
+}
 
-	log.Printf("proyecto inicializado completo: %s", project.ID)
+func (h *Handler) ListProjects(w http.ResponseWriter, r *http.Request) {
+	projects, err := h.q.ListProjects(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, projects)
+}
+
+func (h *Handler) CreateProject(w http.ResponseWriter, r *http.Request) {
+	contentType := r.Header.Get("Content-Type")
+	hasScript := strings.Contains(contentType, "multipart/form-data")
+
+	var title, format string
+	var shootStart *time.Time
+
+	if hasScript {
+		if err := r.ParseMultipartForm(32 << 20); err != nil {
+			writeError(w, http.StatusBadRequest, "error procesando formulario")
+			return
+		}
+		title = r.FormValue("title")
+		format = r.FormValue("format")
+		if sd := r.FormValue("shoot_start"); sd != "" {
+			t, err := time.Parse("2006-01-02", sd)
+			if err == nil {
+				shootStart = &t
+			}
+		}
+	} else {
+		var body struct {
+			Title      string     `json:"title"`
+			Format     string     `json:"format"`
+			ShootStart *time.Time `json:"shoot_start"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "body inválido")
+			return
+		}
+		title = body.Title
+		format = body.Format
+		shootStart = body.ShootStart
+	}
+
+	if title == "" || format == "" {
+		writeError(w, http.StatusBadRequest, "título y formato son requeridos")
+		return
+	}
+
+	project, err := h.q.CreateProject(r.Context(), db.CreateProjectParams{
+		ID:         uuid.NewString(),
+		Title:      title,
+		Format:     format,
+		ShootStart: shootStart,
+	})
+	if err != nil {
+		log.Printf("error creando proyecto: %v", err)
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	if hasScript {
+		// Con guión — importamos y creamos momentos desde el guión
+		file, header, err := r.FormFile("script")
+		if err == nil {
+			defer file.Close()
+			ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(header.Filename), "."))
+			if ext == "fdx" || ext == "fountain" || ext == "pdf" {
+				// Creamos strip colors con momentos del guión después de importar
+				result := h.importScriptForProject(r, project.ID, file, header.Filename, ext)
+				if result != nil {
+					// Creamos strip colors para los momentos que se crearon
+					moments, _ := h.q.ListDayMomentsByProject(r.Context(), project.ID)
+					for _, m := range moments {
+						for _, intExt := range []string{"INT", "EXT", "INT/EXT"} {
+							color := defaultColorForIntExt(intExt)
+							h.q.UpsertStripColor(r.Context(), db.UpsertStripColorParams{
+								ID:          uuid.NewString(),
+								ProjectID:   project.ID,
+								IntExt:      intExt,
+								DayMomentID: m.ID,
+								Color:       color,
+							})
+						}
+					}
+				}
+			}
+		}
+	} else {
+		// Sin guión — creamos momentos default
+		if err := h.createDefaultMomentsAndColors(project.ID, r); err != nil {
+			log.Printf("error creando momentos default: %v", err)
+		}
+	}
+
 	writeJSON(w, http.StatusCreated, project)
+}
+
+func defaultColorForIntExt(intExt string) string {
+	switch intExt {
+	case "INT":
+		return "#FFF9E6"
+	case "EXT":
+		return "#E8F5E9"
+	default:
+		return "#F5F5F5"
+	}
 }
 
 func (h *Handler) GetProject(w http.ResponseWriter, r *http.Request) {
