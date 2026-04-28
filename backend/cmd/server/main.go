@@ -71,6 +71,7 @@ func main() {
 
 			r.Get("/script", h.GetScriptMeta)
 			r.Get("/script/content", h.GetScriptContent)
+			r.Get("/script/html", h.GetScriptHTML)
 			r.Post("/script", h.ImportScript)
 			r.Put("/script", h.ReimportScript)
 		})
