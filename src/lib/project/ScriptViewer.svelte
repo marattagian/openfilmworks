@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, onDestroy } from "svelte";
 
     export let projectId: string;
     export let selectedSceneIndex: number | null = null;
@@ -9,9 +9,23 @@
     let loading = true;
     let error = "";
     let containerEl: HTMLDivElement;
+    let canvasContainerEl: HTMLDivElement;
+    let scrollEl: HTMLDivElement;
+    let pdfLoading = false;
+    let pdfError = "";
+    let scale = 1.0;
+    let pdfDoc: any = null;
+
+    const MIN_SCALE = 0.5;
+    const MAX_SCALE = 3.0;
+    const SCALE_STEP = 0.25;
 
     onMount(async () => {
         await loadScript();
+    });
+
+    onDestroy(() => {
+        if (scrollEl) scrollEl.removeEventListener("wheel", handleWheel);
     });
 
     async function loadScript() {
@@ -24,15 +38,74 @@
 
             if (format === "pdf") {
                 const blob = await res.blob();
-                html = URL.createObjectURL(blob);
+                loading = false;
+                await renderPDF(blob);
             } else {
                 html = await res.text();
+                loading = false;
             }
         } catch {
             error = "No hay guión importado";
-        } finally {
             loading = false;
         }
+    }
+
+    async function waitForPDFJS(retries = 20): Promise<any> {
+        for (let i = 0; i < retries; i++) {
+            if ((window as any).pdfjsLib) return (window as any).pdfjsLib;
+            await new Promise(r => setTimeout(r, 100));
+        }
+        throw new Error("PDF.js no cargó");
+    }
+
+    async function renderPDF(blob: Blob) {
+        pdfLoading = true;
+        try {
+            const pdfjsLib = await waitForPDFJS();
+            const arrayBuffer = await blob.arrayBuffer();
+            pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            await renderAllPages();
+
+            // Registramos el listener de wheel después de que el scroll esté en el DOM
+            await new Promise(r => setTimeout(r, 100));
+            if (scrollEl) scrollEl.addEventListener("wheel", handleWheel, { passive: false });
+        } catch (e) {
+            pdfError = "Error al renderizar el PDF";
+            console.error(e);
+        } finally {
+            pdfLoading = false;
+        }
+    }
+
+    async function renderAllPages() {
+        if (!pdfDoc || !canvasContainerEl) return;
+        canvasContainerEl.innerHTML = "";
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale });
+
+            const canvas = document.createElement("canvas");
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            canvas.className = "pdf-page";
+            canvasContainerEl.appendChild(canvas);
+
+            const ctx = canvas.getContext("2d");
+            await page.render({ canvasContext: ctx, viewport }).promise;
+        }
+    }
+
+    function handleWheel(e: WheelEvent) {
+        if (!e.metaKey && !e.ctrlKey) return;
+        if (e.deltaY === 0) return;
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? -SCALE_STEP : SCALE_STEP;
+        setScale(scale + delta);
+    }
+
+    async function setScale(newScale: number) {
+        scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, newScale));
+        if (pdfDoc) await renderAllPages();
     }
 
     $: if (selectedSceneIndex !== null && containerEl && html) {
@@ -43,12 +116,8 @@
         if (!containerEl) return;
         containerEl
             .querySelectorAll(".scene-heading.highlighted")
-            .forEach((el) => {
-                el.classList.remove("highlighted");
-            });
-        const target = containerEl.querySelector(
-            `#scene-${index}`,
-        ) as HTMLElement;
+            .forEach((el) => el.classList.remove("highlighted"));
+        const target = containerEl.querySelector(`#scene-${index}`) as HTMLElement;
         if (!target) return;
         target.classList.add("highlighted");
         target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -66,7 +135,24 @@
             <p class="muted">Importá un guión desde el header del proyecto</p>
         </div>
     {:else if format === "pdf"}
-        <iframe src={html} title="Guión" class="pdf-viewer"></iframe>
+        <div class="script-scroll" bind:this={scrollEl}>
+            {#if pdfLoading}
+                <div class="state-center">
+                    <span class="muted">Renderizando PDF...</span>
+                </div>
+            {:else if pdfError}
+                <div class="state-center">
+                    <p class="empty-title">Error al cargar el PDF</p>
+                    <p class="muted">{pdfError}</p>
+                </div>
+            {/if}
+            <div class="pdf-canvas-container" bind:this={canvasContainerEl}></div>
+        </div>
+        <div class="zoom-controls">
+            <button class="zoom-btn" on:click={() => setScale(scale - SCALE_STEP)} disabled={scale <= MIN_SCALE}>−</button>
+            <span class="zoom-label">{Math.round(scale * 100)}%</span>
+            <button class="zoom-btn" on:click={() => setScale(scale + SCALE_STEP)} disabled={scale >= MAX_SCALE}>+</button>
+        </div>
     {:else}
         <div class="script-scroll">
             <div class="script-page">
@@ -85,15 +171,15 @@
         flex-direction: column;
         overflow: hidden;
         background: var(--bg-secondary);
+        position: relative;
     }
 
     .script-scroll {
         flex: 1;
-        overflow-y: auto;
+        overflow: auto;
         padding: 32px 16px;
     }
 
-    /* Página de guión con ancho fijo */
     .script-page {
         width: 680px;
         min-width: 680px;
@@ -101,7 +187,7 @@
         background: var(--bg-primary);
         border: 0.5px solid var(--border-subtle);
         border-radius: 4px;
-        padding: 48px 96px 48px 144px; /* top right bottom left — margen izq más ancho */
+        padding: 48px 96px 48px 144px;
         position: relative;
     }
 
@@ -113,7 +199,69 @@
         width: 100%;
     }
 
-    /* Reset de párrafos */
+    .pdf-canvas-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 80px;
+        min-width: min-content;
+    }
+
+    :global(.pdf-page) {
+        display: block;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        border-radius: 2px;
+    }
+
+    /* Zoom controls */
+    .zoom-controls {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--bg-primary);
+        border: 0.5px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 6px 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    .zoom-btn {
+        width: 24px;
+        height: 24px;
+        border: none;
+        background: transparent;
+        color: var(--text-primary);
+        font-size: 16px;
+        cursor: pointer;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        line-height: 1;
+    }
+
+    .zoom-btn:hover:not(:disabled) {
+        background: var(--bg-secondary);
+    }
+
+    .zoom-btn:disabled {
+        opacity: 0.3;
+        cursor: default;
+    }
+
+    .zoom-label {
+        font-size: 11px;
+        color: var(--text-secondary);
+        min-width: 36px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
     :global(.script-content p) {
         margin: 0;
         padding: 0;
@@ -121,7 +269,6 @@
         word-break: break-word;
     }
 
-    /* Encabezado de escena */
     :global(.script-content .scene-heading) {
         font-weight: 700;
         text-transform: uppercase;
@@ -134,14 +281,12 @@
         display: block;
     }
 
-    /* Número de escena — flota en el margen izquierdo */
     :global(.script-content .scene-num) {
         position: absolute;
         left: -52px;
         top: 0;
         font-size: 12px;
         font-weight: 700;
-        text-transform: uppercase;
         color: var(--text-tertiary);
         font-family: "Courier New", Courier, monospace;
         min-width: 40px;
@@ -160,12 +305,8 @@
         }
     }
 
-    /* Acotación */
-    :global(.script-content .action) {
-        margin: 6px 0;
-    }
+    :global(.script-content .action) { margin: 6px 0; }
 
-    /* Personaje — centrado en la página */
     :global(.script-content .character) {
         margin: 14px 0 0;
         padding-left: 35%;
@@ -173,14 +314,12 @@
         text-transform: uppercase;
     }
 
-    /* Diálogo */
     :global(.script-content .dialogue) {
         margin: 2px 0;
         padding-left: 20%;
         padding-right: 15%;
     }
 
-    /* Paréntesis */
     :global(.script-content .parenthetical) {
         margin: 2px 0;
         padding-left: 28%;
@@ -189,18 +328,11 @@
         color: var(--text-secondary);
     }
 
-    /* Transición */
     :global(.script-content .transition) {
         margin: 16px 0;
         text-align: right;
         text-transform: uppercase;
         color: var(--text-secondary);
-    }
-
-    .pdf-viewer {
-        flex: 1;
-        width: 100%;
-        border: none;
     }
 
     .state-center {
@@ -218,6 +350,7 @@
         font-weight: 500;
         color: var(--text-primary);
     }
+
     .muted {
         font-size: 12px;
         color: var(--text-tertiary);

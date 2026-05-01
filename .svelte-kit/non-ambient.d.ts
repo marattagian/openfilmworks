@@ -40,6 +40,6 @@ declare module "$app/types" {
 		};
 		Pathname(): "/" | `/project/${string}` & {};
 		ResolvedPathname(): `${"" | `/${string}`}${ReturnType<AppTypes['Pathname']>}`;
-		Asset(): "/favicon.png" | "/svelte.svg" | "/tauri.svg" | "/vite.svg" | string & {};
+		Asset(): "/favicon.png" | "/pdfjs/pdf.global.js" | "/pdfjs/pdf.legacy.min.js" | "/pdfjs/pdf.min.mjs" | "/pdfjs/pdf.worker.legacy.min.js" | "/pdfjs/pdf.worker.min.mjs" | "/svelte.svg" | "/tauri.svg" | "/vite.svg" | string & {};
 	}
 }

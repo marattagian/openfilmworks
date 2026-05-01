@@ -320,3 +320,13 @@ Path de DB: `./openfilmworks.db` relativo al directorio del binario
 - Antes de agregar dependencias npm/bun, considerar si realmente es necesaria
 - SQLC genera código en `internal/db/` — nunca editar esos archivos manualmente
 - Las migraciones son append-only — nunca modificar migraciones existentes, solo agregar nuevas
+
+### Visor de guión — estado actual (actualizado)
+
+* FDX y Fountain: funcionando, renderiza HTML con clases semánticas
+* PDF: funcionando via PDF.js (archivos en `/static/pdfjs/`)
+  - Zoom con botones +/- y Cmd+scroll
+  - Scroll horizontal cuando el zoom supera el ancho de ventana
+  - PDF.js cargado via `/static/pdfjs/pdf.global.js` expuesto en `window.pdfjsLib`
+* CORS: `ExposedHeaders` incluye `X-Script-Format`, `X-Filename`, `X-Format`
+* Backend: `ListScenes` y `ListScenesWithDetails` devuelven `[]` en lugar de `null`

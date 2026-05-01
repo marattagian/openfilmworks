@@ -47,7 +47,7 @@
     try {
       const res = await fetch(`http://localhost:8765/api/projects/${projectId}/scenes/details`)
       if (!res.ok) throw new Error()
-      scenes = await res.json()
+      scenes = (await res.json()) ?? []
     } catch {
       error = 'No se pudieron cargar las escenas'
     } finally {

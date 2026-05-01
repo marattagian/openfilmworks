@@ -16,6 +16,7 @@ func (h *Handler) ListScenes(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if scenes == nil { scenes = []db.Scene{} }
 	writeJSON(w, http.StatusOK, scenes)
 }
 
@@ -26,6 +27,7 @@ func (h *Handler) ListScenesWithDetails(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if scenes == nil { scenes = []db.ListScenesWithDetailsByProjectRow{} }
 	writeJSON(w, http.StatusOK, scenes)
 }
 

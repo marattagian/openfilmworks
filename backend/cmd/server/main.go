@@ -38,6 +38,7 @@ func main() {
 		AllowedOrigins: []string{"tauri://localhost", "http://localhost:*"},
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
 		AllowedHeaders: []string{"Content-Type"},
+		ExposedHeaders: []string{"X-Script-Format", "X-Filename", "X-Format"},
 	}))
 
 	r.Route("/api", func(r chi.Router) {
