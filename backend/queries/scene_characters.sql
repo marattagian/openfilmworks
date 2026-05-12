@@ -10,3 +10,6 @@ ORDER BY c.name ASC;
 
 -- name: DeleteSceneCharacters :exec
 DELETE FROM scene_characters WHERE scene_id = ?;
+
+-- name: DeleteSceneCharacter :exec
+DELETE FROM scene_characters WHERE scene_id = ? AND character_id = ?;

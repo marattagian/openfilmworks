@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte'
   import Stripboard from './Stripboard.svelte'
   import ScriptViewer from './ScriptViewer.svelte'
+  import Breakdown from './Breakdown.svelte'
 
   export let activeLayout: string
   export let splitActive: boolean
@@ -26,6 +27,8 @@
   let secondPanel = 'breakdown'
   let showSecondDropdown = false
   let selectedSceneIndex: number | null = null
+  let selectedSceneId: string | null = null
+  let sceneVersion = 0
 
   $: availableForSecond = panelOptions.filter(p => p.id !== activeLayout)
   $: if (!availableForSecond.find(p => p.id === secondPanel)) {
@@ -54,6 +57,14 @@
   function handleSceneSelect(index: number) {
     selectedSceneIndex = index
   }
+
+  function handleSceneSelectFromStrip(e: CustomEvent) {
+    selectedSceneId = e.detail.sceneId
+  }
+
+  function handleSceneUpdated() {
+    sceneVersion++
+  }
 </script>
 
 <svelte:window on:click={handleClickOutside} />
@@ -75,7 +86,9 @@
         <span class="panel-title">Breakdown</span>
       </div>
       <div class="panel-body">
-        <p class="placeholder">— Seleccioná una escena —</p>
+        {#key selectedSceneId}
+        <Breakdown {projectId} {selectedSceneId} on:sceneUpdated={handleSceneUpdated} />
+        {/key}
       </div>
     </div>
   {:else}
@@ -109,7 +122,7 @@
       </div>
       <div class="panel-body">
         {#if activeLayout === 'schedule'}
-          <Stripboard {projectId} {colorVersion} />
+          <Stripboard {projectId} {colorVersion} {sceneVersion} on:sceneSelect={handleSceneSelectFromStrip} />
         {:else}
           <p class="placeholder">— {panelLabels[activeLayout] ?? activeLayout} —</p>
         {/if}
@@ -147,7 +160,11 @@
         </div>
         <div class="panel-body">
           {#if secondPanel === 'schedule'}
-            <Stripboard {projectId} {colorVersion} />
+            <Stripboard {projectId} {colorVersion} {sceneVersion} on:sceneSelect={handleSceneSelectFromStrip} />
+          {:else if secondPanel === 'breakdown'}
+            {#key selectedSceneId}
+        <Breakdown {projectId} {selectedSceneId} on:sceneUpdated={handleSceneUpdated} />
+        {/key}
           {:else}
             <p class="placeholder">— {panelLabels[secondPanel]} —</p>
           {/if}

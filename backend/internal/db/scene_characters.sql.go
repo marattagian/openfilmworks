@@ -24,6 +24,20 @@ func (q *Queries) CreateSceneCharacter(ctx context.Context, arg CreateSceneChara
 	return err
 }
 
+const deleteSceneCharacter = `-- name: DeleteSceneCharacter :exec
+DELETE FROM scene_characters WHERE scene_id = ? AND character_id = ?
+`
+
+type DeleteSceneCharacterParams struct {
+	SceneID     string `json:"scene_id"`
+	CharacterID string `json:"character_id"`
+}
+
+func (q *Queries) DeleteSceneCharacter(ctx context.Context, arg DeleteSceneCharacterParams) error {
+	_, err := q.db.ExecContext(ctx, deleteSceneCharacter, arg.SceneID, arg.CharacterID)
+	return err
+}
+
 const deleteSceneCharacters = `-- name: DeleteSceneCharacters :exec
 DELETE FROM scene_characters WHERE scene_id = ?
 `

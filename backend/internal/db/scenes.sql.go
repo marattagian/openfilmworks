@@ -84,6 +84,65 @@ func (q *Queries) GetScene(ctx context.Context, id string) (Scene, error) {
 	return i, err
 }
 
+const getSceneWithDetails = `-- name: GetSceneWithDetails :one
+SELECT
+    s.id,
+    s.scene_number,
+    s.pages,
+    s.synopsis,
+    s.flags,
+    s.script_order,
+    s.set_id,
+    s.day_moment_id,
+    st.name as set_name,
+    st.int_ext,
+    st.location_id,
+    l.name as location_name,
+    dm.name as day_moment
+FROM scenes s
+LEFT JOIN sets st ON s.set_id = st.id
+LEFT JOIN locations l ON st.location_id = l.id
+LEFT JOIN day_moments dm ON s.day_moment_id = dm.id
+WHERE s.id = ?
+`
+
+type GetSceneWithDetailsRow struct {
+	ID           string  `json:"id"`
+	SceneNumber  string  `json:"scene_number"`
+	Pages        float64 `json:"pages"`
+	Synopsis     *string `json:"synopsis"`
+	Flags        string  `json:"flags"`
+	ScriptOrder  int64   `json:"script_order"`
+	SetID        string  `json:"set_id"`
+	DayMomentID  *string `json:"day_moment_id"`
+	SetName      *string `json:"set_name"`
+	IntExt       *string `json:"int_ext"`
+	LocationID   *string `json:"location_id"`
+	LocationName *string `json:"location_name"`
+	DayMoment    *string `json:"day_moment"`
+}
+
+func (q *Queries) GetSceneWithDetails(ctx context.Context, id string) (GetSceneWithDetailsRow, error) {
+	row := q.db.QueryRowContext(ctx, getSceneWithDetails, id)
+	var i GetSceneWithDetailsRow
+	err := row.Scan(
+		&i.ID,
+		&i.SceneNumber,
+		&i.Pages,
+		&i.Synopsis,
+		&i.Flags,
+		&i.ScriptOrder,
+		&i.SetID,
+		&i.DayMomentID,
+		&i.SetName,
+		&i.IntExt,
+		&i.LocationID,
+		&i.LocationName,
+		&i.DayMoment,
+	)
+	return i, err
+}
+
 const listScenesByProject = `-- name: ListScenesByProject :many
 SELECT id, project_id, set_id, scene_number, day_moment_id, pages, synopsis, flags, script_order FROM scenes
 WHERE project_id = ?
@@ -133,24 +192,29 @@ SELECT
     s.flags,
     st.name as set_name,
     st.int_ext,
-    dm.name as day_moment
+    dm.name as day_moment,
+    COALESCE(GROUP_CONCAT(c.name, ', '), '') as cast_names
 FROM scenes s
 LEFT JOIN sets st ON s.set_id = st.id
 LEFT JOIN day_moments dm ON s.day_moment_id = dm.id
+LEFT JOIN scene_characters sc ON sc.scene_id = s.id
+LEFT JOIN characters c ON c.id = sc.character_id
 WHERE s.project_id = ?
+GROUP BY s.id
 ORDER BY s.script_order ASC
 `
 
 type ListScenesWithDetailsByProjectRow struct {
-	ID          string  `json:"id"`
-	SceneNumber string  `json:"scene_number"`
-	Pages       float64 `json:"pages"`
-	Synopsis    *string `json:"synopsis"`
-	ScriptOrder int64   `json:"script_order"`
-	Flags       string  `json:"flags"`
-	SetName     *string `json:"set_name"`
-	IntExt      *string `json:"int_ext"`
-	DayMoment   *string `json:"day_moment"`
+	ID          string      `json:"id"`
+	SceneNumber string      `json:"scene_number"`
+	Pages       float64     `json:"pages"`
+	Synopsis    *string     `json:"synopsis"`
+	ScriptOrder int64       `json:"script_order"`
+	Flags       string      `json:"flags"`
+	SetName     *string     `json:"set_name"`
+	IntExt      *string     `json:"int_ext"`
+	DayMoment   *string     `json:"day_moment"`
+	CastNames   interface{} `json:"cast_names"`
 }
 
 func (q *Queries) ListScenesWithDetailsByProject(ctx context.Context, projectID string) ([]ListScenesWithDetailsByProjectRow, error) {
@@ -172,6 +236,7 @@ func (q *Queries) ListScenesWithDetailsByProject(ctx context.Context, projectID 
 			&i.SetName,
 			&i.IntExt,
 			&i.DayMoment,
+			&i.CastNames,
 		); err != nil {
 			return nil, err
 		}

@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, createEventDispatcher } from 'svelte'
   import { dndzone } from 'svelte-dnd-action'
   import { flip } from 'svelte/animate'
 
+  const dispatch = createEventDispatcher()
+
   export let projectId: string
   export let colorVersion: number = 0
+  export let sceneVersion: number = 0
 
   type SceneDetail = {
     id: string
@@ -33,6 +36,7 @@
   let loading = true
   let error = ''
   let saving = false
+  let selectedSceneId: string | null = null
 
   onMount(async () => {
     await Promise.all([loadScenes(), loadColors()])
@@ -41,6 +45,11 @@
   $: {
     colorVersion
     loadColors()
+  }
+
+  $: {
+    sceneVersion
+    if (sceneVersion > 0) loadScenes()
   }
 
   async function loadScenes() {
@@ -112,6 +121,11 @@
     }
   }
 
+  function selectScene(id: string) {
+    selectedSceneId = id
+    dispatch('sceneSelect', { sceneId: id })
+  }
+
   function formatPages(pages: number): string {
     const eighths = Math.round(pages * 8)
     if (eighths === 8) return '1'
@@ -150,7 +164,9 @@
         <div
           class="strip"
           style={getStripStyle(scene.int_ext, scene.day_moment, colorMap)}
+          class:selected={selectedSceneId === scene.id}
           animate:flip={{ duration: 150 }}
+          on:click={() => selectScene(scene.id)}
         >
           <span class="col-num scene-num">{scene.scene_number}</span>
           <span class="col-intex">
@@ -164,7 +180,7 @@
             {/if}
           </span>
           <span class="col-location faded">—</span>
-          <span class="col-cast faded">—</span>
+          <span class="col-cast cast-names">{scene.cast_names || "—"}</span>
           <span class="col-pages pages">{formatPages(scene.pages)}</span>
         </div>
       {/each}
@@ -220,6 +236,8 @@
   }
   .strip:hover { filter: brightness(0.96); }
   .strip:active { cursor: grabbing; }
+  .strip.selected { box-shadow: inset 0 0 0 2px #3B82F6; }
+  .cast-names { font-size: 10px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.75; color: inherit; }
 
   .scene-num { font-size: 11px; font-weight: 600; text-align: center; color: inherit; }
   .badge { font-size: 10px; font-weight: 500; border-radius: 4px; padding: 2px 5px; background: rgba(0,0,0,0.08); color: inherit; }

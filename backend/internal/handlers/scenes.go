@@ -49,6 +49,11 @@ func (h *Handler) CreateScene(w http.ResponseWriter, r *http.Request) {
 	if body.Flags == "" {
 		body.Flags = "{}"
 	}
+	// Calcular script_order como max + 1
+	if body.ScriptOrder == 0 {
+		existing, _ := h.q.ListScenesByProject(r.Context(), projectID)
+		body.ScriptOrder = int64(len(existing) + 1)
+	}
 	scene, err := h.q.CreateScene(r.Context(), db.CreateSceneParams{
 		ID:          uuid.NewString(),
 		ProjectID:   projectID,

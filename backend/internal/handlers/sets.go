@@ -52,3 +52,27 @@ func (h *Handler) DeleteSet(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *Handler) UpdateSet(w http.ResponseWriter, r *http.Request) {
+	setID := chi.URLParam(r, "setId")
+	var body struct {
+		LocationID *string `json:"location_id"`
+		Name       string  `json:"name"`
+		IntExt     string  `json:"int_ext"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "body inválido")
+		return
+	}
+	set, err := h.q.UpdateSet(r.Context(), db.UpdateSetParams{
+		ID:         setID,
+		LocationID: body.LocationID,
+		Name:       body.Name,
+		IntExt:     body.IntExt,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, set)
+}
